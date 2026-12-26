@@ -1,6 +1,8 @@
+const { describe, beforeEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const path = require("path");
 const fs = require("fs");
-const { STYLE_LANGUAGES } = require("../lib/languages");
+const { STYLE_LANGUAGES } = require("../../lib/languages");
 
 // The half of the grammar `tree-sitter-grammar-spec.js` cannot reach.
 //
@@ -10,9 +12,9 @@ const { STYLE_LANGUAGES } = require("../lib/languages");
 // Those blocks are the whole point of an SFC, so they are asserted here instead,
 // by position.
 
-const FIXTURE = path.join(__dirname, "fixtures", "sample.vue");
+const FIXTURE = path.join(__dirname, "../../spec/fixtures", "sample.vue");
 const packagePath = (name) => {
-  const sibling = path.resolve(__dirname, "..", "..", name);
+  const sibling = path.resolve(__dirname, "../../..", name);
   return fs.existsSync(sibling) ? sibling : name;
 };
 
@@ -47,35 +49,35 @@ describe("Vue injections", () => {
   });
 
   it("parses the fixture without error", async () => {
-    expect(editor.languageMode.tree.rootNode.hasError).toBe(false);
+    assert.equal(editor.languageMode.tree.rootNode.hasError, false);
   });
 
   it('injects TypeScript into `<script lang="ts">`', () => {
     // `export` on the first line of the block body.
     const position = positionOf(editor, "export default", 2);
-    expect(scopesAt(editor, position)).toContain("source.ts");
+    assert.ok(scopesAt(editor, position).includes("source.ts"));
   });
 
   it('injects SCSS into `<style lang="scss">`', () => {
     const position = positionOf(editor, "  color: red;", 4);
-    expect(scopesAt(editor, position)).toContain("source.css.scss");
+    assert.ok(scopesAt(editor, position).includes("source.css.scss"));
   });
 
   it("injects TypeScript into an interpolation", () => {
     const position = positionOf(editor, "{{ label }}", 4);
-    expect(scopesAt(editor, position)).toContain("source.ts");
+    assert.ok(scopesAt(editor, position).includes("source.ts"));
   });
 
   it("injects TypeScript into a directive value", () => {
     const position = positionOf(editor, ':title="x"', 8);
-    expect(scopesAt(editor, position)).toContain("source.ts");
+    assert.ok(scopesAt(editor, position).includes("source.ts"));
   });
 
   it("leaves a plain attribute value alone", () => {
     // The counterpart to the rule above: `class="a"` is a literal, not an
     // expression, and must not pick up a source scope.
     const position = positionOf(editor, 'class="a"', 7);
-    expect(scopesAt(editor, position)).not.toContain("source.ts");
+    assert.ok(!scopesAt(editor, position).includes("source.ts"));
   });
 
   it("injects quoted and unquoted directive values alongside dynamic script blocks", async () => {
@@ -84,15 +86,16 @@ describe("Vue injections", () => {
     );
     await editor.languageMode.atTransactionEnd();
     for (const needle of ["enabled", "value", "count"]) {
-      expect(scopesAt(editor, positionOf(editor, needle))).toContain("source.ts");
+      assert.ok(scopesAt(editor, positionOf(editor, needle)).includes("source.ts"));
     }
-    expect(scopesAt(editor, positionOf(editor, "plain"))).not.toContain("source.ts");
-    expect(scopesAt(editor, positionOf(editor, "const"))).toContain("source.js");
-    expect(
+    assert.ok(!scopesAt(editor, positionOf(editor, "plain")).includes("source.ts"));
+    assert.ok(scopesAt(editor, positionOf(editor, "const")).includes("source.js"));
+    assert.equal(
       editor.languageMode
         .getAllInjectionLayers()
         .filter((layer) => layer.grammar.scopeName === "source.ts").length,
-    ).toBe(3);
+      3,
+    );
   });
 
   it("preserves block aliases, defaults and unknown-language refusal", async () => {
@@ -109,11 +112,11 @@ describe("Vue injections", () => {
     );
     await editor.languageMode.atTransactionEnd();
     for (const needle of ["first", "second", "fallback"]) {
-      expect(scopesAt(editor, positionOf(editor, needle))).toContain("source.js");
+      assert.ok(scopesAt(editor, positionOf(editor, needle)).includes("source.js"));
     }
-    expect(scopesAt(editor, positionOf(editor, "const untouched"))).not.toContain("source.js");
-    expect(scopesAt(editor, positionOf(editor, ".card"))).toContain("source.css");
-    expect(scopesAt(editor, positionOf(editor, ".untouched"))).not.toContain("source.css");
+    assert.ok(!scopesAt(editor, positionOf(editor, "const untouched")).includes("source.js"));
+    assert.ok(scopesAt(editor, positionOf(editor, ".card")).includes("source.css"));
+    assert.ok(!scopesAt(editor, positionOf(editor, ".untouched")).includes("source.css"));
   });
 
   it("annotates plain attribute values and comments without treating directives as URLs", async () => {
@@ -128,13 +131,13 @@ describe("Vue injections", () => {
     const annotations = editor.languageMode
       .getAllInjectionLayers()
       .filter((layer) => layer.depth === 1 && layer.grammar.scopeName === "text.hyperlink");
-    expect(annotations.length).toBe(3);
+    assert.equal(annotations.length, 3);
     const contents = annotations.flatMap((layer) =>
       layer.getCurrentRanges().map((range) => editor.getTextInBufferRange(range)),
     );
-    expect(contents.join("\n")).toContain("/quoted");
-    expect(contents.join("\n")).toContain("/bare");
-    expect(contents.join("\n")).not.toContain("/expression");
+    assert.ok(contents.join("\n").includes("/quoted"));
+    assert.ok(contents.join("\n").includes("/bare"));
+    assert.ok(!contents.join("\n").includes("/expression"));
   });
 
   describe("language resolution", () => {
@@ -153,13 +156,13 @@ describe("Vue injections", () => {
     for (const [languageString, scopeName] of CASES) {
       it(`resolves ${languageString} to ${scopeName}`, () => {
         const grammar = lumine.grammars.treeSitterGrammarForLanguageString(languageString);
-        expect(grammar?.scopeName).toBe(scopeName);
+        assert.equal(grammar?.scopeName, scopeName);
       });
     }
 
     it("maps Less and indented Sass to their dedicated parser aliases", () => {
-      expect(STYLE_LANGUAGES.less).toBe("less");
-      expect(STYLE_LANGUAGES.sass).toBe("sass");
+      assert.equal(STYLE_LANGUAGES.less, "less");
+      assert.equal(STYLE_LANGUAGES.sass, "sass");
     });
   });
 });
