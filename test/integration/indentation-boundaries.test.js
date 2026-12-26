@@ -1,15 +1,12 @@
-const { describe, beforeEach, afterEach, it } = require("node:test");
+const { describe, beforeEach, it } = require("node:test");
 const assert = require("node:assert/strict");
 describe("language-vue indentation boundaries", () => {
   let editor;
-  beforeEach(async () => {
-    await lumine.packages.activatePackage("language-vue");
-    editor = await lumine.workspace.open();
-    editor.setGrammar(lumine.grammars.grammarForScopeName("text.html.vue"));
+  beforeEach(async (t) => {
+    editor = await globalThis.grammarFixtures.open(t, "language-vue", "text.html.vue");
     editor.update({ tabLength: 4, softTabs: true });
     await editor.whenGrammarSettled();
   });
-  afterEach(() => editor?.destroy());
 
   it("indents PascalCase components even when their name resembles an HTML void tag", async () => {
     for (const source of ["<BR>", '<Input type="text">', "<Img>"]) {
